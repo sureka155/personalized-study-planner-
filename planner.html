@@ -1,0 +1,270 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Revise Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#ede7f6;
+}
+header{
+  background:#4a148c;
+  color:white;
+  padding:15px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+button{
+  background:#4a148c;
+  color:white;
+  border:none;
+  padding:6px 12px;
+  border-radius:5px;
+  cursor:pointer;
+}
+button:hover{
+  opacity:0.85;
+}
+section{
+  background:white;
+  margin:15px;
+  padding:15px;
+  border-radius:10px;
+}
+input{
+  padding:8px;
+  margin:5px 2px 10px 0;
+}
+li{
+  background:#f3e5f5;
+  margin:6px 0;
+  padding:8px;
+  border-radius:6px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.completed span{
+  text-decoration:line-through;
+  color:gray;
+}
+li button.complete{
+  background:green;
+  margin-right:5px;
+}
+li button.delete{
+  background:red;
+  color:white;
+  border:none;
+  padding:3px 6px;
+  border-radius:3px;
+  cursor:pointer;
+}
+.count{
+  font-weight:bold;
+  margin-top:5px;
+}
+#daysMsg{
+  font-weight:bold;
+  padding:5px;
+  border-radius:5px;
+  display:inline-block;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h3>📘 Smart Revise Planner</h3>
+  <button onclick="logout()">Logout</button>
+</header>
+
+<!-- Motivational Quotes -->
+<section>
+  <h3>🌟 Motivational Quote</h3>
+  <p id="quote"></p>
+</section>
+
+<!-- Timetable -->
+<section>
+  <h3>📅 Timetable</h3>
+  <input id="timeInput" placeholder="Eg: Maths 6–7 AM">
+  <input type="date" id="timeExamDate">
+  <button onclick="addTime()">Add</button>
+  <ul id="timeList"></ul>
+</section>
+
+<!-- Portions -->
+<section>
+  <h3>📖 Portions</h3>
+  <input id="portionInput" placeholder="Enter topic">
+  <button onclick="addPortion()">Add</button>
+
+  <p class="count">Total: <span id="total">0</span> |
+     Completed: <span id="done">0</span> |
+     Left: <span id="left">0</span>
+  </p>
+
+  <ul id="portionList"></ul>
+</section>
+
+<!-- Exam Alert -->
+<section>
+  <h3>⏰ Exam Alert</h3>
+  <input type="date" id="examDate">
+  <button onclick="checkDays()">Check</button>
+  <p id="daysMsg"></p>
+</section>
+
+<script>
+/* 🔐 PAGE PROTECTION */
+if(!localStorage.getItem("loggedUser")){
+  window.location.href="login.html";
+}
+
+/* 🌟 MOTIVATIONAL QUOTES */
+let quotes=[
+  "Hard work beats talent",
+  "One day or day one – you decide",
+  "Stay consistent",
+  "Small steps daily lead to success"
+];
+document.getElementById("quote").innerText = quotes[Math.floor(Math.random()*quotes.length)];
+
+/* 📅 TIMETABLE */
+let timetable = JSON.parse(localStorage.getItem("timetable")) || [];
+
+function addTime(){
+  let task = timeInput.value.trim();
+  let examDate = timeExamDate.value;
+  if(task === "" || examDate === "") return;
+
+  timetable.push({task, examDate});
+  localStorage.setItem("timetable", JSON.stringify(timetable));
+
+  timeInput.value = "";
+  timeExamDate.value = "";
+  renderTime();
+}
+
+function renderTime(){
+  timeList.innerHTML = "";
+  let today = new Date();
+
+  timetable.forEach((t, i) => {
+    let exam = new Date(t.examDate);
+    let diff = Math.ceil((exam - today)/(1000*60*60*24));
+    let daysLeft = diff >= 0 ? diff + " days left" : "Exam passed";
+
+    let li = document.createElement("li");
+    li.innerHTML = `<span><b>${t.task}</b> - ${t.examDate} | <i>${daysLeft}</i></span>
+                    <button onclick="deleteTime(${i})">✖</button>`;
+    timeList.appendChild(li);
+  });
+}
+
+function deleteTime(i){
+  timetable.splice(i,1);
+  localStorage.setItem("timetable", JSON.stringify(timetable));
+  renderTime();
+}
+
+renderTime();
+
+/* 📖 PORTIONS WITH "Mark as Completed" BUTTON */
+let portions = JSON.parse(localStorage.getItem("portions")) || [];
+
+function addPortion(){
+  let p = portionInput.value.trim();
+  if(p==="") return;
+
+  portions.push({name:p, done:false});
+  localStorage.setItem("portions", JSON.stringify(portions));
+  portionInput.value="";
+  renderPortions();
+}
+
+function markCompleted(i){
+  portions[i].done = true;
+  localStorage.setItem("portions", JSON.stringify(portions));
+  renderPortions();
+}
+
+function removePortion(i){
+  portions.splice(i,1);
+  localStorage.setItem("portions", JSON.stringify(portions));
+  renderPortions();
+}
+
+function renderPortions(){
+  portionList.innerHTML="";
+
+  let completedCount = 0;
+
+  portions.forEach((p,i)=>{
+    let li = document.createElement("li");
+    li.className = p.done ? "completed" : "";
+
+    let tick = p.done ? "✅ " : "";
+
+    if(p.done) completedCount++;
+
+    li.innerHTML = `<span>${tick}${p.name}</span>
+                    ${!p.done ? `<button class="complete" onclick="markCompleted(${i})">Complete</button>` : ""}
+                    <button class="delete" onclick="removePortion(${i})">✖</button>`;
+    portionList.appendChild(li);
+  });
+
+  document.getElementById("total").innerText = portions.length;
+  document.getElementById("done").innerText = completedCount;
+  document.getElementById("left").innerText = portions.length - completedCount;
+}
+
+renderPortions();
+
+/* ⏰ EXAM ALERT WITH COLOR-CODED DAYS LEFT */
+function checkDays(){
+  let exam = new Date(examDate.value);
+  let today = new Date();
+  let diff = Math.ceil((exam - today)/(1000*60*60*24));
+
+  let msg = "";
+  let color = "";
+
+  if(diff <= 3 && diff >= 0){
+    msg = diff + " days left – Hurry up!";
+    color = "red";
+  } else if(diff >=4 && diff <=6){
+    msg = diff + " days left – Keep Going!";
+    color = "orange";
+  } else if(diff >=7){
+    msg = diff + " days left – On track!";
+    color = "green";
+  } else if(diff===0){
+    msg = "Exam is today!";
+    color = "red";
+  } else {
+    msg = "Exam date passed";
+    color = "gray";
+  }
+
+  let daysMsgEl = document.getElementById("daysMsg");
+  daysMsgEl.innerText = msg;
+  daysMsgEl.style.backgroundColor = color;
+  daysMsgEl.style.color = "white";
+}
+
+/* 🚪 LOGOUT */
+function logout(){
+  localStorage.removeItem("loggedUser");
+  window.location.href="login.html";
+}
+</script>
+
+</body>
+</html>
+ 
